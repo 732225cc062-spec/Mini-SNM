@@ -118,7 +118,8 @@
         }
 
         input[type="text"],
-        input[type="number"] {
+        input[type="number"],
+        select {
             width: 100%;
             padding: 0.85rem 1rem;
             border: 1px solid var(--border-color);
@@ -132,8 +133,19 @@
             color: var(--dark-blue);
         }
 
+        select {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%230056b3%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+            background-repeat: no-repeat;
+            background-position: right 1rem top 50%;
+            background-size: 0.65rem auto;
+        }
+
         input[type="text"]:focus,
-        input[type="number"]:focus {
+        input[type="number"]:focus,
+        select:focus {
             border-color: var(--primary-blue);
             outline: none;
             box-shadow: 0 0 0 4px rgba(0, 86, 179, 0.15);
@@ -334,6 +346,15 @@
                 <!-- Input Form -->
                 <div class="input-section">
                     <div class="form-group">
+                        <label for="methodSelect">Solution Method</label>
+                        <select id="methodSelect" onchange="solveODE()">
+                            <option value="both">Compare Both Methods</option>
+                            <option value="euler">Euler's Method Only</option>
+                            <option value="modeuler">Modified Euler's Method Only</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
                         <label for="equation">Differential Equation: \(\frac{dy}{dx} = f(x, y)\)</label>
                         <input type="text" id="equation" value="x + y" placeholder="e.g., x + y">
                         <span class="equation-hint">Use valid JavaScript math syntax (e.g., <code>2*x + y^2</code>, <code>sin(x)*y</code>).</span>
@@ -377,9 +398,9 @@
                         <tr>
                             <th>Step (\(i\))</th>
                             <th>\(x_i\)</th>
-                            <th>Euler Method (\(y_i\))</th>
-                            <th>Modified Euler (\(y_i\))</th>
-                            <th>Absolute Difference</th>
+                            <th id="th-euler">Euler Method (\(y_i\))</th>
+                            <th id="th-modeuler">Modified Euler (\(y_i\))</th>
+                            <th id="th-diff">Absolute Difference</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -486,6 +507,7 @@
             const y0 = parseFloat(document.getElementById('y0').value);
             const h = parseFloat(document.getElementById('h').value);
             const targetX = parseFloat(document.getElementById('targetX').value);
+            const methodSelect = document.getElementById('methodSelect').value;
             const errorDiv = document.getElementById('error-message');
 
             // Reset UI
@@ -516,8 +538,15 @@
                 f(x0, y0);
 
                 // Arrays to hold results for graphing and tables
-                const resultsEuler = [{ x: x0, y: y0 }];
-                const resultsModEuler = [{ x: x0, y: y0 }];
+                const resultsEuler = [];
+                const resultsModEuler = [];
+                
+                if (methodSelect === 'both' || methodSelect === 'euler') {
+                    resultsEuler.push({ x: x0, y: y0 });
+                }
+                if (methodSelect === 'both' || methodSelect === 'modeuler') {
+                    resultsModEuler.push({ x: x0, y: y0 });
+                }
 
                 let curX = x0;
                 let curY_Euler = y0;
@@ -528,15 +557,23 @@
 
                 // Execute the numerical methods loop
                 while ((h > 0 ? curX < targetX - 1e-9 : curX > targetX + 1e-9) && steps < MAX_STEPS) {
+                    
+                    let nextY_Euler = curY_Euler;
+                    let nextY_ModEuler = curY_ModEuler;
+
                     // 1. Standard Euler Method
-                    let slopeEuler = f(curX, curY_Euler);
-                    let nextY_Euler = curY_Euler + h * slopeEuler;
+                    if (methodSelect === 'both' || methodSelect === 'euler') {
+                        let slopeEuler = f(curX, curY_Euler);
+                        nextY_Euler = curY_Euler + h * slopeEuler;
+                    }
 
                     // 2. Modified Euler Method (Heun's)
-                    let slopeMod1 = f(curX, curY_ModEuler);
-                    let yPredict = curY_ModEuler + h * slopeMod1;
-                    let slopeMod2 = f(curX + h, yPredict);
-                    let nextY_ModEuler = curY_ModEuler + (h / 2) * (slopeMod1 + slopeMod2);
+                    if (methodSelect === 'both' || methodSelect === 'modeuler') {
+                        let slopeMod1 = f(curX, curY_ModEuler);
+                        let yPredict = curY_ModEuler + h * slopeMod1;
+                        let slopeMod2 = f(curX + h, yPredict);
+                        nextY_ModEuler = curY_ModEuler + (h / 2) * (slopeMod1 + slopeMod2);
+                    }
 
                     // Advance X
                     curX += h;
@@ -544,13 +581,15 @@
                     // Fix floating point precision issues (e.g., 0.1 + 0.2 = 0.30000000000000004)
                     curX = Math.round(curX * 1e8) / 1e8;
 
-                    // Update Y values
-                    curY_Euler = nextY_Euler;
-                    curY_ModEuler = nextY_ModEuler;
-
-                    // Store results
-                    resultsEuler.push({ x: curX, y: curY_Euler });
-                    resultsModEuler.push({ x: curX, y: curY_ModEuler });
+                    // Update Y values and store results
+                    if (methodSelect === 'both' || methodSelect === 'euler') {
+                        curY_Euler = nextY_Euler;
+                        resultsEuler.push({ x: curX, y: curY_Euler });
+                    }
+                    if (methodSelect === 'both' || methodSelect === 'modeuler') {
+                        curY_ModEuler = nextY_ModEuler;
+                        resultsModEuler.push({ x: curX, y: curY_ModEuler });
+                    }
 
                     steps++;
                 }
@@ -559,8 +598,8 @@
                     showError("Calculation stopped: Maximum number of steps reached. Try increasing the step size (h).");
                 }
 
-                renderTable(resultsEuler, resultsModEuler);
-                renderChart(resultsEuler, resultsModEuler);
+                renderTable(resultsEuler, resultsModEuler, methodSelect);
+                renderChart(resultsEuler, resultsModEuler, methodSelect);
 
             } catch (err) {
                 showError("Error in equation: " + err.message + ". Please ensure you are using valid math syntax (e.g., use * for multiplication).");
@@ -573,12 +612,23 @@
             errorDiv.style.display = 'block';
         }
 
-        function renderTable(eulerData, modEulerData) {
+        function renderTable(eulerData, modEulerData, methodSelect) {
             const tbody = document.querySelector('#resultsTable tbody');
             tbody.innerHTML = '';
+            
+            const thEuler = document.getElementById('th-euler');
+            const thModEuler = document.getElementById('th-modeuler');
+            const thDiff = document.getElementById('th-diff');
+
+            thEuler.style.display = (methodSelect === 'both' || methodSelect === 'euler') ? '' : 'none';
+            thModEuler.style.display = (methodSelect === 'both' || methodSelect === 'modeuler') ? '' : 'none';
+            thDiff.style.display = (methodSelect === 'both') ? '' : 'none';
+
+            // Determine length from whichever array is populated
+            const dataLength = (methodSelect === 'euler') ? eulerData.length : (methodSelect === 'modeuler' ? modEulerData.length : eulerData.length);
 
             // Render up to 500 rows to prevent DOM lag, if massive data
-            const limit = Math.min(eulerData.length, 500);
+            const limit = Math.min(dataLength, 500);
 
             for (let i = 0; i < limit; i++) {
                 const tr = document.createElement('tr');
@@ -589,35 +639,47 @@
 
                 // X value
                 const tdX = document.createElement('td');
-                tdX.textContent = eulerData[i].x.toFixed(4);
+                let xVal = (methodSelect === 'euler') ? eulerData[i].x : ((methodSelect === 'modeuler') ? modEulerData[i].x : eulerData[i].x);
+                tdX.textContent = xVal.toFixed(4);
                 
-                // Euler Y
-                const tdEuler = document.createElement('td');
-                tdEuler.textContent = eulerData[i].y.toFixed(6);
-                
-                // Mod Euler Y
-                const tdMod = document.createElement('td');
-                tdMod.textContent = modEulerData[i].y.toFixed(6);
-                
-                // Difference
-                const tdDiff = document.createElement('td');
-                const diff = Math.abs(eulerData[i].y - modEulerData[i].y);
-                tdDiff.textContent = diff.toFixed(6);
-
                 tr.appendChild(tdI);
                 tr.appendChild(tdX);
-                tr.appendChild(tdEuler);
-                tr.appendChild(tdMod);
-                tr.appendChild(tdDiff);
+
+                // Euler Y
+                if (methodSelect === 'both' || methodSelect === 'euler') {
+                    const tdEuler = document.createElement('td');
+                    tdEuler.textContent = eulerData[i].y.toFixed(6);
+                    tr.appendChild(tdEuler);
+                }
+                
+                // Mod Euler Y
+                if (methodSelect === 'both' || methodSelect === 'modeuler') {
+                    const tdMod = document.createElement('td');
+                    tdMod.textContent = modEulerData[i].y.toFixed(6);
+                    tr.appendChild(tdMod);
+                }
+                
+                // Difference
+                if (methodSelect === 'both') {
+                    const tdDiff = document.createElement('td');
+                    const diff = Math.abs(eulerData[i].y - modEulerData[i].y);
+                    tdDiff.textContent = diff.toFixed(6);
+                    tr.appendChild(tdDiff);
+                }
                 
                 tbody.appendChild(tr);
             }
 
-            if (eulerData.length > 500) {
+            if (dataLength > 500) {
                 const tr = document.createElement('tr');
                 const td = document.createElement('td');
-                td.colSpan = 5;
-                td.textContent = `... and ${eulerData.length - 500} more rows hidden to maintain performance.`;
+                // Calculate correct colspan
+                let colspan = 2; // Step and X
+                if (methodSelect === 'both') colspan += 3;
+                else colspan += 1;
+
+                td.colSpan = colspan;
+                td.textContent = `... and ${dataLength - 500} more rows hidden to maintain performance.`;
                 td.style.color = "#888";
                 td.style.fontStyle = "italic";
                 tr.appendChild(td);
@@ -625,12 +687,12 @@
             }
         }
 
-        function renderChart(eulerData, modEulerData) {
+        function renderChart(eulerData, modEulerData, methodSelect) {
             const ctx = document.getElementById('resultsChart').getContext('2d');
             
-            const labels = eulerData.map(d => d.x);
-            const eulerValues = eulerData.map(d => d.y);
-            const modEulerValues = modEulerData.map(d => d.y);
+            // Determine labels from whichever array is populated
+            const labelsData = (methodSelect === 'euler') ? eulerData : (methodSelect === 'modeuler' ? modEulerData : eulerData);
+            const labels = labelsData.map(d => d.x);
 
             // Destroy previous chart if it exists to prevent overlap
             if (chartInstance) {
@@ -641,44 +703,57 @@
             let step = Math.max(1, Math.floor(labels.length / 200));
             
             const filteredLabels = labels.filter((_, i) => i % step === 0);
-            const filteredEuler = eulerValues.filter((_, i) => i % step === 0);
-            const filteredModEuler = modEulerValues.filter((_, i) => i % step === 0);
-
+            
             // Ensure last point is always included
             if ((labels.length - 1) % step !== 0) {
                 filteredLabels.push(labels[labels.length - 1]);
-                filteredEuler.push(eulerValues[eulerValues.length - 1]);
-                filteredModEuler.push(modEulerValues[modEulerValues.length - 1]);
+            }
+
+            const datasets = [];
+
+            if (methodSelect === 'both' || methodSelect === 'euler') {
+                const eulerValues = eulerData.map(d => d.y);
+                const filteredEuler = eulerValues.filter((_, i) => i % step === 0);
+                if ((eulerValues.length - 1) % step !== 0) {
+                    filteredEuler.push(eulerValues[eulerValues.length - 1]);
+                }
+                datasets.push({
+                    label: "Euler's Method",
+                    data: filteredEuler,
+                    borderColor: '#e63946',
+                    backgroundColor: 'rgba(230, 57, 70, 0.1)',
+                    borderWidth: 2,
+                    pointRadius: labels.length > 50 ? 0 : 4,
+                    pointHoverRadius: 6,
+                    fill: false,
+                    tension: 0.2
+                });
+            }
+
+            if (methodSelect === 'both' || methodSelect === 'modeuler') {
+                const modEulerValues = modEulerData.map(d => d.y);
+                const filteredModEuler = modEulerValues.filter((_, i) => i % step === 0);
+                if ((modEulerValues.length - 1) % step !== 0) {
+                    filteredModEuler.push(modEulerValues[modEulerValues.length - 1]);
+                }
+                datasets.push({
+                    label: "Modified Euler's Method",
+                    data: filteredModEuler,
+                    borderColor: '#0056b3',
+                    backgroundColor: 'rgba(0, 86, 179, 0.1)',
+                    borderWidth: 2,
+                    pointRadius: labels.length > 50 ? 0 : 4,
+                    pointHoverRadius: 6,
+                    fill: false,
+                    tension: 0.2
+                });
             }
 
             chartInstance = new Chart(ctx, {
                 type: 'line',
                 data: {
                     labels: filteredLabels,
-                    datasets: [
-                        {
-                            label: "Euler's Method",
-                            data: filteredEuler,
-                            borderColor: '#e63946',
-                            backgroundColor: 'rgba(230, 57, 70, 0.1)',
-                            borderWidth: 2,
-                            pointRadius: labels.length > 50 ? 0 : 4,
-                            pointHoverRadius: 6,
-                            fill: false,
-                            tension: 0.2
-                        },
-                        {
-                            label: "Modified Euler's Method",
-                            data: filteredModEuler,
-                            borderColor: '#0056b3',
-                            backgroundColor: 'rgba(0, 86, 179, 0.1)',
-                            borderWidth: 2,
-                            pointRadius: labels.length > 50 ? 0 : 4,
-                            pointHoverRadius: 6,
-                            fill: false,
-                            tension: 0.2
-                        }
-                    ]
+                    datasets: datasets
                 },
                 options: {
                     responsive: true,
