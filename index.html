@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ODE Solver: Euler & Modified Euler Methods</title>
+    
+    <!-- KaTeX for Math Rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    
+    <!-- Math.js for evaluating expressions -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    
+    <!-- Chart.js for graphing -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #f4f7f9;
+            --card-bg: #ffffff;
+            --primary-blue: #0056b3;
+            --secondary-blue: #e6f0fa;
+            --dark-blue: #001a33;
+            --black-text: #111111;
+            --gray-text: #444444;
+            --border-color: #dcdedf;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--black-text);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+
+        header {
+            background-color: var(--dark-blue);
+            color: #ffffff;
+            padding: 3.5rem 1rem 4.5rem 1rem;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 2.8rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        header p {
+            margin-top: 0.8rem;
+            font-size: 1.15rem;
+            opacity: 0.9;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: -3rem auto 3rem auto;
+            padding: 0 1.5rem;
+            position: relative;
+            z-index: 10;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+            padding: 2.5rem;
+            margin-bottom: 2.5rem;
+            border-top: 5px solid var(--primary-blue);
+        }
+
+        h2 {
+            color: var(--dark-blue);
+            font-size: 1.8rem;
+            margin-top: 0;
+            margin-bottom: 1.5rem;
+            border-bottom: 2px solid var(--secondary-blue);
+            padding-bottom: 0.5rem;
+        }
+        
+        h3 {
+            color: var(--primary-blue);
+            margin-top: 1.8rem;
+            font-size: 1.4rem;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1.8fr;
+            gap: 3rem;
+        }
+
+        @media (max-width: 950px) {
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .form-group {
+            margin-bottom: 1.4rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: var(--dark-blue);
+            font-size: 0.95rem;
+        }
+
+        input[type="text"],
+        input[type="number"] {
+            width: 100%;
+            padding: 0.85rem 1rem;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 1.05rem;
+            box-sizing: border-box;
+            transition: all 0.2s ease;
+            background-color: #fafbfc;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: 600;
+            color: var(--dark-blue);
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus {
+            border-color: var(--primary-blue);
+            outline: none;
+            box-shadow: 0 0 0 4px rgba(0, 86, 179, 0.15);
+            background-color: #fff;
+        }
+
+        .equation-hint {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--gray-text);
+            margin-top: 0.5rem;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-weight: normal;
+        }
+
+        button {
+            background-color: var(--primary-blue);
+            color: white;
+            border: none;
+            padding: 1.1rem 2rem;
+            font-size: 1.15rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 600;
+            width: 100%;
+            margin-top: 1rem;
+            box-shadow: 0 4px 6px rgba(0, 86, 179, 0.2);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        button:hover {
+            background-color: #004494;
+            box-shadow: 0 6px 12px rgba(0, 86, 179, 0.3);
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(1px);
+            box-shadow: 0 2px 4px rgba(0, 86, 179, 0.2);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 450px;
+            width: 100%;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            box-sizing: border-box;
+            background-color: #fff;
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+            margin-top: 2.5rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95rem;
+            background-color: white;
+        }
+
+        th, td {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border-color);
+            text-align: center;
+        }
+
+        th {
+            background-color: var(--secondary-blue);
+            color: var(--dark-blue);
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:nth-child(even) {
+            background-color: #fcfcfc;
+        }
+
+        tr:hover {
+            background-color: #f1f5f9;
+        }
+
+        .error-message {
+            color: #d32f2f;
+            background-color: #ffebee;
+            padding: 1rem 1.5rem;
+            border-radius: 6px;
+            margin-bottom: 1.5rem;
+            display: none;
+            border-left: 4px solid #d32f2f;
+            font-weight: 500;
+        }
+
+        .theory-content {
+            color: var(--gray-text);
+            font-size: 1.05rem;
+        }
+
+        .theory-content p {
+            margin-bottom: 1.2rem;
+        }
+
+        .theory-content ul {
+            padding-left: 1.5rem;
+            margin-bottom: 1.2rem;
+        }
+
+        .theory-content li {
+            margin-bottom: 0.6rem;
+        }
+
+        .highlight-box {
+            background-color: var(--secondary-blue);
+            padding: 1.8rem;
+            border-radius: 8px;
+            border-left: 4px solid var(--primary-blue);
+            margin: 2rem 0;
+        }
+        
+        .highlight-box h4 {
+            margin-top: 0;
+            color: var(--dark-blue);
+            font-size: 1.2rem;
+        }
+
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+
+        .comparison-card {
+            background: #fff;
+            border: 1px solid var(--border-color);
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+        }
+
+        .comparison-card h4 {
+            color: var(--primary-blue);
+            margin-top: 0;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+        }
+
+        @media (max-width: 768px) {
+            .comparison-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--gray-text);
+            font-size: 0.95rem;
+            margin-top: 2rem;
+            background-color: white;
+            border-top: 1px solid var(--border-color);
+        }
+        
+        .math-block {
+            overflow-x: auto;
+            padding: 1rem 0;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>ODE Numerical Solver</h1>
+        <p>Analyze and compare First-Order Ordinary Differential Equations using Euler's and Modified Euler's Methods.</p>
+    </header>
+
+    <div class="container">
+        <!-- Interactive Solver Section -->
+        <div class="card">
+            <h2>Interactive Calculator</h2>
+            
+            <div class="error-message" id="error-message"></div>
+
+            <div class="grid-2">
+                <!-- Input Form -->
+                <div class="input-section">
+                    <div class="form-group">
+                        <label for="equation">Differential Equation: \(\frac{dy}{dx} = f(x, y)\)</label>
+                        <input type="text" id="equation" value="x + y" placeholder="e.g., x + y">
+                        <span class="equation-hint">Use valid JavaScript math syntax (e.g., <code>2*x + y^2</code>, <code>sin(x)*y</code>).</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="x0">Initial x (\(x_0\))</label>
+                        <input type="number" id="x0" value="0" step="any">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="y0">Initial y (\(y_0\))</label>
+                        <input type="number" id="y0" value="1" step="any">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="h">Step Size (\(h\))</label>
+                        <input type="number" id="h" value="0.1" step="any" min="0.0001">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="targetX">Target x (\(x_n\))</label>
+                        <input type="number" id="targetX" value="1" step="any">
+                    </div>
+
+                    <button onclick="solveODE()">Calculate & Plot</button>
+                </div>
+
+                <!-- Graph Area -->
+                <div class="graph-section">
+                    <div class="chart-container">
+                        <canvas id="resultsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Table -->
+            <div class="table-responsive">
+                <table id="resultsTable">
+                    <thead>
+                        <tr>
+                            <th>Step (\(i\))</th>
+                            <th>\(x_i\)</th>
+                            <th>Euler Method (\(y_i\))</th>
+                            <th>Modified Euler (\(y_i\))</th>
+                            <th>Absolute Difference</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Data injected by JS -->
+                        <tr>
+                            <td colspan="5" style="color: #888;">Click "Calculate & Plot" to generate data.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Graphical Interpretation Section -->
+        <div class="card theory-content">
+            <h2>Graphical Interpretation</h2>
+            <p>Understanding how numerical methods approximate solutions is best done visually. Both methods attempt to find the curve \(y(x)\) that satisfies the differential equation \(\frac{dy}{dx} = f(x, y)\) starting from an initial point \((x_0, y_0)\).</p>
+            
+            <div class="highlight-box">
+                <h4>1. Euler's Method (The Tangent Line Approach)</h4>
+                <p>Euler's method assumes that the slope of the curve is constant over a small interval \(h\). Starting at \((x_0, y_0)\), we calculate the slope \(m = f(x_0, y_0)\).</p>
+                <p>Graphically, we draw a straight line (the tangent) from \((x_0, y_0)\) with slope \(m\) and move along it until \(x = x_0 + h\). This gives us our next point \((x_1, y_1)\). The formula is:</p>
+                <div class="math-block">
+                    $$ y_{i+1} = y_i + h \cdot f(x_i, y_i) $$
+                </div>
+                <p><strong>Visual Flaw:</strong> Because the true curve is bending, moving along a straight tangent line inevitably causes the approximated point to drift away from the true curve. This error accumulates with each step.</p>
+            </div>
+
+            <div class="highlight-box">
+                <h4>2. Modified Euler's Method (Heun's Predictor-Corrector)</h4>
+                <p>The Modified Euler method (or Heun's Method) improves upon Euler's method by averaging the slopes at the beginning and the end of the interval.</p>
+                <ul>
+                    <li><strong>Predictor step:</strong> It first uses the standard Euler method to "predict" the next value: \(y_{i+1}^* = y_i + h \cdot f(x_i, y_i)\).</li>
+                    <li><strong>Corrector step:</strong> It calculates the slope at this predicted point: \(f(x_{i+1}, y_{i+1}^*)\).</li>
+                    <li><strong>Averaging:</strong> Finally, it averages the initial slope and the predicted final slope to take the actual step.</li>
+                </ul>
+                <div class="math-block">
+                    $$ y_{i+1} = y_i + \frac{h}{2} \left[ f(x_i, y_i) + f(x_{i+1}, y_{i+1}^*) \right] $$
+                </div>
+                <p><strong>Graphical Benefit:</strong> Instead of overshooting along a single tangent line, this method uses a "corrected" secant line that better matches the curve's concavity, pulling the approximated point significantly closer to the true exact solution.</p>
+            </div>
+        </div>
+
+        <!-- Comparative Study Section -->
+        <div class="card theory-content">
+            <h2>A Comparative Study of Numerical Methods</h2>
+            <p>When solving first-order ODEs, choosing the right numerical method is a balance between computational efficiency and required accuracy. Here is a direct comparison between Euler's and Modified Euler's methods.</p>
+
+            <div class="comparison-grid">
+                <div class="comparison-card">
+                    <h4>Euler's Method</h4>
+                    <ul>
+                        <li><strong>Order of Accuracy:</strong> 1st Order.</li>
+                        <li><strong>Local Truncation Error:</strong> \(O(h^2)\)</li>
+                        <li><strong>Global Error:</strong> \(O(h)\)</li>
+                        <li><strong>Function Evaluations:</strong> 1 per step.</li>
+                        <li><strong>Pros:</strong> Extremely simple to implement and computationally cheap per step.</li>
+                        <li><strong>Cons:</strong> Highly inaccurate. Requires a very small step size \(h\) to achieve acceptable precision, which can lead to round-off errors and long computation times over large domains.</li>
+                    </ul>
+                </div>
+                
+                <div class="comparison-card">
+                    <h4>Modified Euler's Method</h4>
+                    <ul>
+                        <li><strong>Order of Accuracy:</strong> 2nd Order.</li>
+                        <li><strong>Local Truncation Error:</strong> \(O(h^3)\)</li>
+                        <li><strong>Global Error:</strong> \(O(h^2)\)</li>
+                        <li><strong>Function Evaluations:</strong> 2 per step.</li>
+                        <li><strong>Pros:</strong> Significantly more accurate than standard Euler. A larger step size \(h\) can be used to achieve the same accuracy.</li>
+                        <li><strong>Cons:</strong> Requires evaluating the function \(f(x, y)\) twice per step, increasing the computational cost per iteration.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <h3>Conclusion</h3>
+            <p>While Euler's method provides a foundational understanding of numerical integration, it is rarely used in practical engineering or scientific applications due to its poor accuracy. <strong>Modified Euler's method</strong>, by introducing a predictor-corrector mechanism, vastly improves the accuracy without a massive increase in computational complexity. In the comparative graph above, you will typically observe that the Modified Euler curve tracks closer to the true analytical solution compared to the standard Euler curve, especially as the interval increases.</p>
+        </div>
+    </div>
+
+    <div class="footer">
+        &copy; 2024 ODE Numerical Methods Simulator. Built with HTML, CSS, and JavaScript.
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // Initialize KaTeX auto-render on load
+        document.addEventListener("DOMContentLoaded", function() {
+            renderMathInElement(document.body, {
+                delimiters: [
+                    {left: "$$", right: "$$", display: true},
+                    {left: "\\(", right: "\\)", display: false}
+                ],
+                throwOnError : false
+            });
+            
+            // Run initial calculation for default values
+            solveODE();
+        });
+
+        let chartInstance = null;
+
+        function solveODE() {
+            const equationStr = document.getElementById('equation').value;
+            const x0 = parseFloat(document.getElementById('x0').value);
+            const y0 = parseFloat(document.getElementById('y0').value);
+            const h = parseFloat(document.getElementById('h').value);
+            const targetX = parseFloat(document.getElementById('targetX').value);
+            const errorDiv = document.getElementById('error-message');
+
+            // Reset UI
+            errorDiv.style.display = 'none';
+
+            // Validations
+            if (!equationStr || isNaN(x0) || isNaN(y0) || isNaN(h) || isNaN(targetX)) {
+                showError("Please fill in all fields with valid numbers.");
+                return;
+            }
+            if (h <= 0) {
+                showError("Step size (h) must be greater than zero.");
+                return;
+            }
+            if ((targetX - x0) * h < 0) {
+                showError("Target X direction does not match step size sign.");
+                return;
+            }
+
+            try {
+                // Compile the math expression using math.js
+                const compiledEq = math.compile(equationStr);
+                
+                // Function to evaluate f(x, y) safely
+                const f = (x, y) => compiledEq.evaluate({ x: x, y: y });
+
+                // Test evaluation to catch syntax errors immediately
+                f(x0, y0);
+
+                // Arrays to hold results for graphing and tables
+                const resultsEuler = [{ x: x0, y: y0 }];
+                const resultsModEuler = [{ x: x0, y: y0 }];
+
+                let curX = x0;
+                let curY_Euler = y0;
+                let curY_ModEuler = y0;
+
+                let steps = 0;
+                const MAX_STEPS = 50000; // Safeguard against infinite loops
+
+                // Execute the numerical methods loop
+                while ((h > 0 ? curX < targetX - 1e-9 : curX > targetX + 1e-9) && steps < MAX_STEPS) {
+                    // 1. Standard Euler Method
+                    let slopeEuler = f(curX, curY_Euler);
+                    let nextY_Euler = curY_Euler + h * slopeEuler;
+
+                    // 2. Modified Euler Method (Heun's)
+                    let slopeMod1 = f(curX, curY_ModEuler);
+                    let yPredict = curY_ModEuler + h * slopeMod1;
+                    let slopeMod2 = f(curX + h, yPredict);
+                    let nextY_ModEuler = curY_ModEuler + (h / 2) * (slopeMod1 + slopeMod2);
+
+                    // Advance X
+                    curX += h;
+                    
+                    // Fix floating point precision issues (e.g., 0.1 + 0.2 = 0.30000000000000004)
+                    curX = Math.round(curX * 1e8) / 1e8;
+
+                    // Update Y values
+                    curY_Euler = nextY_Euler;
+                    curY_ModEuler = nextY_ModEuler;
+
+                    // Store results
+                    resultsEuler.push({ x: curX, y: curY_Euler });
+                    resultsModEuler.push({ x: curX, y: curY_ModEuler });
+
+                    steps++;
+                }
+
+                if (steps >= MAX_STEPS) {
+                    showError("Calculation stopped: Maximum number of steps reached. Try increasing the step size (h).");
+                }
+
+                renderTable(resultsEuler, resultsModEuler);
+                renderChart(resultsEuler, resultsModEuler);
+
+            } catch (err) {
+                showError("Error in equation: " + err.message + ". Please ensure you are using valid math syntax (e.g., use * for multiplication).");
+            }
+        }
+
+        function showError(msg) {
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.textContent = msg;
+            errorDiv.style.display = 'block';
+        }
+
+        function renderTable(eulerData, modEulerData) {
+            const tbody = document.querySelector('#resultsTable tbody');
+            tbody.innerHTML = '';
+
+            // Render up to 500 rows to prevent DOM lag, if massive data
+            const limit = Math.min(eulerData.length, 500);
+
+            for (let i = 0; i < limit; i++) {
+                const tr = document.createElement('tr');
+                
+                // Step i
+                const tdI = document.createElement('td');
+                tdI.textContent = i;
+
+                // X value
+                const tdX = document.createElement('td');
+                tdX.textContent = eulerData[i].x.toFixed(4);
+                
+                // Euler Y
+                const tdEuler = document.createElement('td');
+                tdEuler.textContent = eulerData[i].y.toFixed(6);
+                
+                // Mod Euler Y
+                const tdMod = document.createElement('td');
+                tdMod.textContent = modEulerData[i].y.toFixed(6);
+                
+                // Difference
+                const tdDiff = document.createElement('td');
+                const diff = Math.abs(eulerData[i].y - modEulerData[i].y);
+                tdDiff.textContent = diff.toFixed(6);
+
+                tr.appendChild(tdI);
+                tr.appendChild(tdX);
+                tr.appendChild(tdEuler);
+                tr.appendChild(tdMod);
+                tr.appendChild(tdDiff);
+                
+                tbody.appendChild(tr);
+            }
+
+            if (eulerData.length > 500) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 5;
+                td.textContent = `... and ${eulerData.length - 500} more rows hidden to maintain performance.`;
+                td.style.color = "#888";
+                td.style.fontStyle = "italic";
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+            }
+        }
+
+        function renderChart(eulerData, modEulerData) {
+            const ctx = document.getElementById('resultsChart').getContext('2d');
+            
+            const labels = eulerData.map(d => d.x);
+            const eulerValues = eulerData.map(d => d.y);
+            const modEulerValues = modEulerData.map(d => d.y);
+
+            // Destroy previous chart if it exists to prevent overlap
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            // Downsample data for charting if it's too large to keep animations smooth
+            let step = Math.max(1, Math.floor(labels.length / 200));
+            
+            const filteredLabels = labels.filter((_, i) => i % step === 0);
+            const filteredEuler = eulerValues.filter((_, i) => i % step === 0);
+            const filteredModEuler = modEulerValues.filter((_, i) => i % step === 0);
+
+            // Ensure last point is always included
+            if ((labels.length - 1) % step !== 0) {
+                filteredLabels.push(labels[labels.length - 1]);
+                filteredEuler.push(eulerValues[eulerValues.length - 1]);
+                filteredModEuler.push(modEulerValues[modEulerValues.length - 1]);
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: filteredLabels,
+                    datasets: [
+                        {
+                            label: "Euler's Method",
+                            data: filteredEuler,
+                            borderColor: '#e63946',
+                            backgroundColor: 'rgba(230, 57, 70, 0.1)',
+                            borderWidth: 2,
+                            pointRadius: labels.length > 50 ? 0 : 4,
+                            pointHoverRadius: 6,
+                            fill: false,
+                            tension: 0.2
+                        },
+                        {
+                            label: "Modified Euler's Method",
+                            data: filteredModEuler,
+                            borderColor: '#0056b3',
+                            backgroundColor: 'rgba(0, 86, 179, 0.1)',
+                            borderWidth: 2,
+                            pointRadius: labels.length > 50 ? 0 : 4,
+                            pointHoverRadius: 6,
+                            fill: false,
+                            tension: 0.2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            titleFont: { size: 14, family: 'Segoe UI' },
+                            bodyFont: { size: 13, family: 'Segoe UI' },
+                            padding: 10,
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += context.parsed.y.toFixed(5);
+                                    }
+                                    return label;
+                                }
+                            }
+                        },
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    family: 'Segoe UI',
+                                    size: 14,
+                                    weight: '600'
+                                },
+                                color: '#111'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'x-axis (Independent Variable)',
+                                font: {
+                                    size: 14,
+                                    weight: 'bold',
+                                    family: 'Segoe UI'
+                                }
+                            },
+                            ticks: {
+                                maxTicksLimit: 10
+                            },
+                            grid: {
+                                color: '#eee'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'y-axis (Dependent Variable)',
+                                font: {
+                                    size: 14,
+                                    weight: 'bold',
+                                    family: 'Segoe UI'
+                                }
+                            },
+                            grid: {
+                                color: '#eee'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
